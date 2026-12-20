@@ -78,5 +78,8 @@ pub fn run(a: CompressArgs, ctx: &Ctx) -> Result<(), RunError> {
     if matches!(a.codec, Codec::H265) {
         post.extend(["-tag:v", "hvc1"]);
     }
-    Job::new(a.input, output).post(post).run(ctx)
+    Job::new(a.input, output)
+        .label("compress")
+        .post(post)
+        .run(ctx)
 }

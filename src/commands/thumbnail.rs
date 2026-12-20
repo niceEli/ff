@@ -21,6 +21,8 @@ pub fn run(a: ThumbnailArgs, ctx: &Ctx) -> Result<(), RunError> {
         .output
         .unwrap_or_else(|| derived_output(&a.input, "thumb", Some("png")));
     Job::new(a.input, output)
+        .label("thumbnail")
+        .spinner()
         .pre(["-ss".to_string(), a.at])
         .post(["-frames:v", "1"])
         .run(ctx)

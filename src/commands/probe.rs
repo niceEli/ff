@@ -6,6 +6,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 use crate::runner::{capture, Ctx, RunError};
+use crate::ui::{self, TreeItem};
 
 #[derive(Debug, Error)]
 pub enum ProbeError {
@@ -37,7 +38,11 @@ pub fn run(a: ProbeArgs, ctx: &Ctx) -> Result<(), ProbeError> {
         "-show_streams",
     ]
     .map(OsStr::new);
-    let raw = capture(&ctx.ffprobe, args.into_iter().chain([a.input.as_os_str()]))?;
+    let spinner = ui::spinner();
+    spinner.set_message("reading media info");
+    let result = capture(&ctx.ffprobe, args.into_iter().chain([a.input.as_os_str()]));
+    spinner.finish_and_clear();
+    let raw = result?;
     if a.json {
         print!("{raw}");
         return Ok(());
@@ -47,43 +52,90 @@ pub fn run(a: ProbeArgs, ctx: &Ctx) -> Result<(), ProbeError> {
     Ok(())
 }
 
+fn field(label: &str, value: String) -> String {
+    format!("{} {}", ui::muted(format!("{label:<12}")), value)
+}
+
 fn print_summary(path: &std::path::Path, v: &Value) {
     let f = &v["format"];
-    let mut head = vec![];
+    let mut rows: Vec<(&str, String)> = Vec::new();
+    if let Some(name) = f["format_long_name"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .or_else(|| f["format_name"].as_str().filter(|s| !s.is_empty()))
+    {
+        rows.push(("format", name.to_string()));
+    }
     if let Some(d) = num(&f["duration"]) {
-        head.push(fmt_duration(d));
+        rows.push(("duration", ui::fmt_duration(d)));
     }
     if let Some(s) = num(&f["size"]) {
-        head.push(format!("{:.1} MB", s / 1e6));
+        rows.push(("size", ui::fmt_size(s as u64)));
     }
     if let Some(b) = num(&f["bit_rate"]) {
-        head.push(format!("{:.0} kb/s", b / 1e3));
+        rows.push(("bitrate", ui::fmt_bitrate(b)));
     }
-    println!("{}  ({})", path.display(), head.join(", "));
+    ui::print_box(&path.display().to_string(), &rows);
 
+    let mut items = Vec::new();
     for s in v["streams"].as_array().into_iter().flatten() {
         let kind = s["codec_type"].as_str().unwrap_or("?");
         let codec = s["codec_name"].as_str().unwrap_or("?");
-        let mut parts = vec![];
+        let idx = s["index"].as_u64().unwrap_or(0);
+
+        let mut item = TreeItem::new(format!(
+            "{} {} {} {}",
+            ui::muted(format!("#{idx}")),
+            ui::accent(kind),
+            ui::muted("·"),
+            ui::strong(codec)
+        ));
         if let (Some(w), Some(h)) = (s["width"].as_u64(), s["height"].as_u64()) {
-            parts.push(format!("{w}x{h}"));
+            item.children.push(TreeItem::new(field(
+                "resolution",
+                ui::strong(format!("{w}x{h}")).to_string(),
+            )));
         }
         if kind == "video" {
             if let Some(fps) = s["r_frame_rate"].as_str().and_then(parse_rate) {
-                parts.push(format!("{fps:.2} fps"));
+                item.children.push(TreeItem::new(field(
+                    "frame rate",
+                    ui::strong(format!("{fps:.2} fps")).to_string(),
+                )));
             }
         }
         if let Some(sr) = num(&s["sample_rate"]) {
-            parts.push(format!("{sr:.0} Hz"));
+            item.children.push(TreeItem::new(field(
+                "sample rate",
+                ui::strong(format!("{sr:.0} Hz")).to_string(),
+            )));
         }
         if let Some(l) = s["channel_layout"].as_str() {
-            parts.push(l.to_string());
+            item.children
+                .push(TreeItem::new(field("channels", ui::strong(l).to_string())));
+        } else if let Some(c) = s["channels"].as_u64() {
+            item.children.push(TreeItem::new(field(
+                "channels",
+                ui::strong(c.to_string()).to_string(),
+            )));
         }
         if let Some(b) = num(&s["bit_rate"]) {
-            parts.push(format!("{:.0} kb/s", b / 1e3));
+            item.children.push(TreeItem::new(field(
+                "bitrate",
+                ui::strong(ui::fmt_bitrate(b)).to_string(),
+            )));
         }
-        let idx = s["index"].as_u64().unwrap_or(0);
-        println!("  #{idx} {kind:<8} {codec:<10} {}", parts.join("  "));
+        if let Some(lang) = s["tags"]["language"].as_str() {
+            item.children.push(TreeItem::new(field(
+                "language",
+                ui::strong(lang).to_string(),
+            )));
+        }
+        items.push(item);
+    }
+    if !items.is_empty() {
+        println!();
+        ui::print_tree(&ui::accent("streams").to_string(), &items);
     }
 }
 
@@ -96,11 +148,4 @@ fn parse_rate(r: &str) -> Option<f64> {
     let (n, d) = r.split_once('/')?;
     let (n, d): (f64, f64) = (n.parse().ok()?, d.parse().ok()?);
     (d != 0.0).then(|| n / d)
-}
-
-fn fmt_duration(secs: f64) -> String {
-    let h = (secs / 3600.0) as u64;
-    let m = ((secs % 3600.0) / 60.0) as u64;
-    let s = secs % 60.0;
-    format!("{h:02}:{m:02}:{s:04.1}")
 }

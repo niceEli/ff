@@ -38,7 +38,7 @@ pub fn run(a: TrimArgs, ctx: &Ctx) -> Result<(), RunError> {
         pre.extend(["-t".into(), d]);
     }
 
-    let mut job = Job::new(a.input, output).pre(pre);
+    let mut job = Job::new(a.input, output).label("trim").pre(pre);
     if !a.precise {
         job = job.post(["-c", "copy", "-avoid_negative_ts", "make_zero"]);
     }

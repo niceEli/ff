@@ -73,6 +73,11 @@ Every command takes `-o/--output`; without it, output goes next to the input as
 By default `ff` refuses to overwrite an existing file, and refuses to write
 over its own input.
 
+Output is terminal-aware: on a TTY you get colored panels, progress bars,
+spinners, and tree summaries. Piped output stays plain, and `NO_COLOR`,
+`CLICOLOR=0`, or `TERM=dumb` disable colors. `--verbose` shows ffmpeg's raw
+logs instead of the progress bar.
+
 ## Config
 
 Optional, in TOML:
@@ -136,7 +141,8 @@ src/
   main.rs          dispatch and error reporting
   cli.rs           clap definitions and global flags
   config.rs        config loading and platform paths
-  runner.rs        building and running ffmpeg
+  runner.rs        building and running ffmpeg, progress parsing
+  ui.rs            colors, panels, trees, spinners, progress bars
   commands/        one module per subcommand
 nix/
   package.nix      buildRustPackage

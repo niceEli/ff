@@ -2,30 +2,38 @@ mod cli;
 mod commands;
 mod config;
 mod runner;
+mod ui;
 
 use std::error::Error;
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{CommandFactory, FromArgMatches};
 
 use cli::{Cli, Command};
 use commands::config as config_cmd;
 use commands::{audio, compress, convert, gif, probe, resize, thumbnail, trim};
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    ui::init();
+    let cli = parse();
     match dispatch(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("error: {e}");
+            eprintln!("  {} {}", ui::bad("✖ error:"), e);
             let mut source = e.source();
             while let Some(s) = source {
-                eprintln!("  caused by: {s}");
+                eprintln!("  {} {}", ui::muted("╰─ caused by:"), ui::muted(s));
                 source = s.source();
             }
             ExitCode::FAILURE
         }
     }
+}
+
+fn parse() -> Cli {
+    let mut cmd = Cli::command().styles(ui::clap_styles());
+    let matches = cmd.get_matches_mut();
+    Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit())
 }
 
 fn dispatch(cli: Cli) -> Result<(), Box<dyn Error>> {

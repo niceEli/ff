@@ -20,5 +20,5 @@ pub fn run(a: ConvertArgs, ctx: &Ctx) -> Result<(), RunError> {
     if a.copy {
         job = job.post(["-c", "copy"]);
     }
-    job.run(ctx)
+    job.label("convert").run(ctx)
 }

@@ -44,6 +44,7 @@ pub fn run(a: GifArgs, ctx: &Ctx) -> Result<(), RunError> {
         a.fps, a.width
     );
     Job::new(a.input, output)
+        .label("gif")
         .pre(pre)
         .post(["-vf".to_string(), filter, "-loop".into(), "0".into()])
         .run(ctx)

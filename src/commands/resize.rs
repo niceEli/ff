@@ -27,6 +27,7 @@ pub fn run(a: ResizeArgs, ctx: &Ctx) -> Result<(), RunError> {
     let w = a.width.map_or("-2".to_string(), |w| w.to_string());
     let h = a.height.map_or("-2".to_string(), |h| h.to_string());
     Job::new(a.input, output)
+        .label("resize")
         .post(["-vf".to_string(), format!("scale={w}:{h}")])
         .post(["-c:a", "copy"])
         .run(ctx)

@@ -5,6 +5,7 @@ use thiserror::Error;
 
 use crate::cli::Global;
 use crate::config::{self, Config, ConfigError};
+use crate::ui::{self, TreeItem};
 
 #[derive(Debug, Error)]
 pub enum ConfigCmdError {
@@ -51,24 +52,37 @@ fn show(path: &Path) -> Result<(), ConfigCmdError> {
         Some(c) => (c, true),
         None => (Config::default(), false),
     };
-    let note = if found { "" } else { " (not found, using defaults)" };
-    println!("config   {}{note}", path.display());
-    println!("ffmpeg   {}{}", cfg.ffmpeg_path().display(), unset(&cfg.ffmpeg));
-    println!("ffprobe  {}{}", cfg.ffprobe_path().display(), unset(&cfg.ffprobe));
-    Ok(())
-}
+    let key = |s: &str| ui::muted(format!("{s:<8}")).to_string();
 
-fn unset(v: &Option<PathBuf>) -> &'static str {
-    if v.is_none() {
-        " (default)"
-    } else {
-        ""
+    let mut file_row = format!("{}{}", key("file"), ui::accent(path.display()));
+    if !found {
+        file_row.push_str(&format!("  {}", ui::muted("(not found · using defaults)")));
     }
+    let tool_row = |label: &str, program: &Path, default: bool| {
+        let mut row = format!("{}{}", key(label), ui::accent(program.display()));
+        if default {
+            row.push_str(&format!("  {}", ui::muted("(default)")));
+        }
+        TreeItem::new(row)
+    };
+
+    let items = vec![
+        TreeItem::new(file_row),
+        tool_row("ffmpeg", &cfg.ffmpeg_path(), cfg.ffmpeg.is_none()),
+        tool_row("ffprobe", &cfg.ffprobe_path(), cfg.ffprobe.is_none()),
+    ];
+    let root = format!("{} {}", ui::accent("◆"), ui::strong("config"));
+    ui::print_tree(&root, &items);
+    Ok(())
 }
 
 fn init(path: &Path, g: Global) -> Result<(), ConfigCmdError> {
     if g.dry_run {
-        println!("would write {}", path.display());
+        println!(
+            "  {} would write {}",
+            ui::muted("◇"),
+            ui::accent(path.display())
+        );
         return Ok(());
     }
     if path.exists() && !g.force {
@@ -82,6 +96,11 @@ fn init(path: &Path, g: Global) -> Result<(), ConfigCmdError> {
         std::fs::create_dir_all(dir).map_err(write)?;
     }
     std::fs::write(path, config::TEMPLATE).map_err(write)?;
-    println!("-> {}", path.display());
+    println!(
+        "  {} {} {}",
+        ui::good("✔"),
+        ui::strong("wrote"),
+        ui::accent(path.display())
+    );
     Ok(())
 }

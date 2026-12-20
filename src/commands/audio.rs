@@ -62,5 +62,8 @@ pub fn run(a: AudioArgs, ctx: &Ctx) -> Result<(), RunError> {
     if a.format.lossy() {
         post.extend(["-b:a", a.bitrate.as_str()]);
     }
-    Job::new(a.input, output).post(post).run(ctx)
+    Job::new(a.input, output)
+        .label("extract")
+        .post(post)
+        .run(ctx)
 }
