@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 
-use crate::runner::{derived_output, Ctx, Job, RunError};
+use crate::runner::{check_time, derived_output, Ctx, Job, RunError};
 
 #[derive(Args)]
 pub struct ThumbnailArgs {
@@ -17,6 +17,7 @@ pub struct ThumbnailArgs {
 }
 
 pub fn run(a: ThumbnailArgs, ctx: &Ctx) -> Result<(), RunError> {
+    check_time("--at", &a.at)?;
     let output = a
         .output
         .unwrap_or_else(|| derived_output(&a.input, "thumb", Some("png")));
@@ -24,6 +25,6 @@ pub fn run(a: ThumbnailArgs, ctx: &Ctx) -> Result<(), RunError> {
         .label("thumbnail")
         .spinner()
         .pre(["-ss".to_string(), a.at])
-        .post(["-frames:v", "1"])
+        .post(["-frames:v", "1", "-update", "1"])
         .run(ctx)
 }

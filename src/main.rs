@@ -11,9 +11,10 @@ use clap::{CommandFactory, FromArgMatches};
 
 use cli::{Cli, Command};
 use commands::config as config_cmd;
-use commands::{audio, compress, convert, gif, probe, resize, thumbnail, trim};
+use commands::{audio, completions, compress, convert, gif, probe, resize, thumbnail, trim};
 
 fn main() -> ExitCode {
+    restore_sigpipe();
     ui::init();
     let cli = parse();
     match dispatch(cli) {
@@ -51,6 +52,20 @@ fn dispatch(cli: Cli) -> Result<(), Box<dyn Error>> {
         Command::Thumbnail(a) => thumbnail::run(a, &ctx()?)?,
         Command::Probe(a) => probe::run(a, &ctx()?)?,
         Command::Config(a) => config_cmd::run(a, g, explicit)?,
+        Command::Completions(a) => completions::run(a),
     }
     Ok(())
 }
+
+/// Rust ignores SIGPIPE, so `ff probe x | head` would panic on a closed pipe.
+/// Restore the default so we just exit quietly like any other CLI tool.
+#[cfg(unix)]
+fn restore_sigpipe() {
+    // SAFETY: resetting a signal disposition to its default has no preconditions.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+}
+
+#[cfg(not(unix))]
+fn restore_sigpipe() {}

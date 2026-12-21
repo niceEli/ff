@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use clap::{Args, Subcommand};
 use thiserror::Error;
@@ -63,6 +64,10 @@ fn show(path: &Path) -> Result<(), ConfigCmdError> {
         if default {
             row.push_str(&format!("  {}", ui::muted("(default)")));
         }
+        match tool_version(program) {
+            Some(v) => row.push_str(&format!("  {} {}", ui::muted("·"), ui::strong(v))),
+            None => row.push_str(&format!("  {}", ui::warn("not found"))),
+        }
         TreeItem::new(row)
     };
 
@@ -103,4 +108,17 @@ fn init(path: &Path, g: Global) -> Result<(), ConfigCmdError> {
         ui::accent(path.display())
     );
     Ok(())
+}
+
+/// `6.1.1` from `ffmpeg version 6.1.1 Copyright ...`; `None` if it won't run.
+fn tool_version(program: &Path) -> Option<String> {
+    let out = Command::new(program)
+        .arg("-version")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().next()?;
+    Some(line.split_whitespace().nth(2)?.to_owned())
 }

@@ -50,16 +50,55 @@ the [config file](#config).
 | `ff audio <input> [-t FORMAT] [-b BITRATE]` | Extract audio. Formats: `mp3` (default), `aac`, `opus`, `flac`, `wav`. |
 | `ff trim <input> [-s START] [-e END \| -d DURATION] [--precise]` | Cut a section. Instant stream copy by default, which snaps to keyframes; `--precise` re-encodes for exact cuts. |
 | `ff resize <input> [-W WIDTH] [-H HEIGHT]` | Rescale video, keeping the aspect ratio when only one side is given. |
-| `ff compress <input> [-c CODEC] [-q QUALITY]` | Re-encode smaller. Codecs: `h264` (default), `h265`, `av1`. Quality: `low`, `medium` (default), `high`. |
-| `ff gif <input> [--fps N] [-W WIDTH] [-s START] [-d DURATION]` | Make a GIF with a palette generated from the clip itself. |
+| `ff compress <input> [-c CODEC] [-q QUALITY] [-p PRESET]` | Re-encode smaller. Codecs: `h264` (default), `h265`, `av1`. Quality: `low`, `medium` (default), `high`. Preset: `fast`, `medium` (default), `slow`; slower means smaller. |
+| `ff gif <input> [--fps N] [-W WIDTH] [-s START] [-d DURATION]` | Make a GIF with a palette generated from the clip itself. Never upscales past the source width. |
 | `ff thumbnail <input> [-a TIMESTAMP]` | Grab one frame as an image (PNG by default). |
-| `ff probe <input> [--json]` | Summarize streams, codecs, resolution and bitrate. `--json` dumps raw ffprobe output. |
-| `ff config <path\|show\|init>` | Inspect or create the config file. |
+| `ff probe <input> [-a] [--json]` | Summarize the container, every stream, metadata and chapters (see [below](#probe)). `--all` shows everything; `--json` dumps raw ffprobe output. |
+| `ff config <path\|show\|init>` | Inspect or create the config file. `show` also reports which ffmpeg/ffprobe versions it found. |
+| `ff completions <shell>` | Print a completion script (`bash`, `zsh`, `fish`, `elvish`, `powershell`). |
 
-Timestamps accept anything ffmpeg does: `90`, `1:30`, `00:01:30.5`.
+Timestamps accept anything ffmpeg does: `90`, `1:30`, `00:01:30.5`. Typos and backwards ranges (`-s 4 -e 2`) are caught before ffmpeg runs.
 
 Every command takes `-o/--output`; without it, output goes next to the input as
-`name.<tag>.<ext>` (for example `clip.trim.mp4`).
+`name.<tag>.<ext>` (for example `clip.trim.mp4`). Missing output directories are
+created, and if ffmpeg fails, the half-written output file is removed.
+
+### Probe
+
+```
+ff probe movie.mkv
+```
+
+```
+  ╭─ movie.mkv ──────────────────────────────╮
+  │ title     Big Demo                       │
+  │ format    Matroska / WebM                │
+  │ duration  00:00:05.06                    │
+  │ size      584 KB                         │
+  │ bitrate   923 kb/s                       │
+  │ streams   1 video · 2 audio · 1 subtitle │
+  │ chapters  2                              │
+  ╰──────────────────────────────────────────╯
+
+  streams
+  ├─ #0 video · h264
+  │  ├─ resolution   640x360  (16:9)
+  │  ├─ frame rate   30 fps
+  │  ├─ pixel fmt    yuv420p  8-bit
+  │  └─ profile      High @ L3.0
+  ├─ #1 audio · aac  eng [default]
+  │  ├─ sample rate  44.1 kHz
+  │  ├─ channels     mono  (1 ch)
+  │  └─ ...
+  └─ #3 subtitle · subrip  eng  "English" [forced]
+```
+
+Per stream you get resolution and aspect ratio, frame rate (flagging variable
+frame rate), pixel format and bit depth, color info, HDR / Dolby Vision, rotation,
+interlacing, profile and level, channel layout, sample format, bitrate, plus
+language, title and flags (`default`, `forced`, `SDH`, ...). Container metadata
+and chapters follow. `--all` adds codec names, every tag, all chapters and
+attachments (fonts, usually) instead of folding them.
 
 ### Global flags
 
@@ -71,7 +110,7 @@ Every command takes `-o/--output`; without it, output goes next to the input as
 | `--config <PATH>` | Use a different config file (also `$FF_CONFIG`) |
 
 By default `ff` refuses to overwrite an existing file, and refuses to write
-over its own input.
+over its own input. `--dry-run` prints a clean command you can paste into a shell.
 
 Output is terminal-aware: on a TTY you get colored panels, progress bars,
 spinners, and tree summaries. Piped output stays plain, and `NO_COLOR`,
@@ -141,9 +180,9 @@ src/
   main.rs          dispatch and error reporting
   cli.rs           clap definitions and global flags
   config.rs        config loading and platform paths
-  runner.rs        building and running ffmpeg, progress parsing
-  ui.rs            colors, panels, trees, spinners, progress bars
-  commands/        one module per subcommand
+  runner/          building and running ffmpeg (job, progress parsing, summary)
+  ui/              colors, number formatting, panels, trees, progress bars
+  commands/        one module per subcommand (probe/ is split into model, rows, render)
 nix/
   package.nix      buildRustPackage
   hm-module.nix    Home Manager module

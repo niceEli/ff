@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand};
 
 use crate::commands::{
-    audio::AudioArgs, compress::CompressArgs, config::ConfigArgs, convert::ConvertArgs, gif::GifArgs,
-    probe::ProbeArgs, resize::ResizeArgs, thumbnail::ThumbnailArgs, trim::TrimArgs,
+    audio::AudioArgs, completions::CompletionsArgs, compress::CompressArgs, config::ConfigArgs,
+    convert::ConvertArgs, gif::GifArgs, probe::ProbeArgs, resize::ResizeArgs,
+    thumbnail::ThumbnailArgs, trim::TrimArgs,
 };
 
 /// A sane front-end for ffmpeg.
@@ -58,4 +59,6 @@ pub enum Command {
     Probe(ProbeArgs),
     /// Inspect or create the config file
     Config(ConfigArgs),
+    /// Print a shell completion script
+    Completions(CompletionsArgs),
 }

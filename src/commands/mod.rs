@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod completions;
 pub mod compress;
 pub mod config;
 pub mod convert;

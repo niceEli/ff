@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 
-use crate::runner::{derived_output, Ctx, Job, RunError};
+use crate::runner::{check_time, derived_output, Ctx, Job, RunError};
 
 #[derive(Args)]
 pub struct GifArgs {
@@ -32,15 +32,20 @@ pub fn run(a: GifArgs, ctx: &Ctx) -> Result<(), RunError> {
 
     let mut pre = Vec::new();
     if let Some(s) = a.start {
+        check_time("--start", &s)?;
         pre.extend(["-ss".to_string(), s]);
     }
     if let Some(d) = a.duration {
+        check_time("--duration", &d)?;
         pre.extend(["-t".to_string(), d]);
     }
 
-    // one pass: build a palette from the clip itself, then dither with it
+    // one pass: build a palette from the clip itself (weighted toward what changes
+    // between frames), then dither with it. Never upscales past the source width.
     let filter = format!(
-        "fps={},scale={}:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse",
+        "fps={},scale='min({},iw)':-2:flags=lanczos,split[a][b];\
+         [a]palettegen=stats_mode=diff[p];\
+         [b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
         a.fps, a.width
     );
     Job::new(a.input, output)

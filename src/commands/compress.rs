@@ -18,12 +18,31 @@ pub enum Quality {
     High,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+pub enum Speed {
+    Fast,
+    Medium,
+    Slow,
+}
+
 impl Codec {
     fn lib(self) -> &'static str {
         match self {
             Codec::H264 => "libx264",
             Codec::H265 => "libx265",
             Codec::Av1 => "libsvtav1",
+        }
+    }
+
+    /// Slower presets squeeze out smaller files at the same quality.
+    fn preset(self, s: Speed) -> &'static str {
+        match (self, s) {
+            (Codec::Av1, Speed::Fast) => "10",
+            (Codec::Av1, Speed::Medium) => "6",
+            (Codec::Av1, Speed::Slow) => "4",
+            (_, Speed::Fast) => "fast",
+            (_, Speed::Medium) => "medium",
+            (_, Speed::Slow) => "slow",
         }
     }
 
@@ -55,6 +74,9 @@ pub struct CompressArgs {
     /// Quality level (lower quality = smaller file)
     #[arg(short, long, value_enum, default_value = "medium")]
     pub quality: Quality,
+    /// Encoding speed: slower takes longer but makes smaller files
+    #[arg(short, long, value_enum, default_value = "medium")]
+    pub preset: Speed,
 }
 
 pub fn run(a: CompressArgs, ctx: &Ctx) -> Result<(), RunError> {
@@ -66,6 +88,8 @@ pub fn run(a: CompressArgs, ctx: &Ctx) -> Result<(), RunError> {
         a.codec.lib(),
         "-crf",
         a.codec.crf(a.quality),
+        "-preset",
+        a.codec.preset(a.preset),
         "-pix_fmt",
         "yuv420p",
         "-c:a",
@@ -76,7 +100,8 @@ pub fn run(a: CompressArgs, ctx: &Ctx) -> Result<(), RunError> {
         "+faststart",
     ];
     if matches!(a.codec, Codec::H265) {
-        post.extend(["-tag:v", "hvc1"]);
+        // hvc1 so Apple players accept it; x265 is chatty by default
+        post.extend(["-tag:v", "hvc1", "-x265-params", "log-level=error"]);
     }
     Job::new(a.input, output)
         .label("compress")

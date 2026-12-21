@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 
-use crate::runner::{derived_output, Ctx, Job, RunError};
+use crate::runner::{check_time, derived_output, Ctx, Job, RunError};
 
 #[derive(Args)]
 pub struct TrimArgs {
@@ -26,6 +26,25 @@ pub struct TrimArgs {
 }
 
 pub fn run(a: TrimArgs, ctx: &Ctx) -> Result<(), RunError> {
+    // catch typos and backwards ranges before ffmpeg turns them into a cryptic error
+    let start = check_time("--start", &a.start)?;
+    if let Some(end) = &a.end {
+        if check_time("--end", end)? <= start {
+            return Err(RunError::BadRange {
+                start: a.start,
+                end: end.clone(),
+            });
+        }
+    }
+    if let Some(d) = &a.duration {
+        if check_time("--duration", d)? <= 0.0 {
+            return Err(RunError::BadTime {
+                flag: "--duration",
+                value: d.clone(),
+            });
+        }
+    }
+
     let output = a
         .output
         .unwrap_or_else(|| derived_output(&a.input, "trim", None));
