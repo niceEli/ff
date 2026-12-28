@@ -1,6 +1,6 @@
 [package]
 name = "ff"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "A sane, modern front-end for ffmpeg"
 license = "MIT"
@@ -8,6 +8,7 @@ license = "MIT"
 [dependencies]
 clap = { version = "4", features = ["derive", "env"] }
 clap_complete = "4"
+clap_complete_nushell = "4"
 console = "0.16"
 directories = "6"
 indicatif = "0.18"

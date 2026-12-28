@@ -55,7 +55,7 @@ the [config file](#config).
 | `ff thumbnail <input> [-a TIMESTAMP]` | Grab one frame as an image (PNG by default). |
 | `ff probe <input> [-a] [--json]` | Summarize the container, every stream, metadata and chapters (see [below](#probe)). `--all` shows everything; `--json` dumps raw ffprobe output. |
 | `ff config <path\|show\|init>` | Inspect or create the config file. `show` also reports which ffmpeg/ffprobe versions it found. |
-| `ff completions <shell>` | Print a completion script (`bash`, `zsh`, `fish`, `elvish`, `powershell`). |
+| `ff completions <shell>` | Print a completion script (`bash`, `zsh`, `fish`, `nushell`, `elvish`, `powershell`). |
 
 Timestamps accept anything ffmpeg does: `90`, `1:30`, `00:01:30.5`. Typos and backwards ranges (`-s 4 -e 2`) are caught before ffmpeg runs.
 
@@ -159,6 +159,7 @@ The flake exports a module:
   programs.ff = {
     enable = true;
     ffmpegPackage = pkgs.ffmpeg-full; # optional
+    enableNushellIntegration = true; # optional
   };
 }
 ```
@@ -169,6 +170,7 @@ The flake exports a module:
 | `package` | The ff package (defaults to this flake's) |
 | `ffmpegPackage` | Package providing `ffmpeg` and `ffprobe`, written to the config as store paths |
 | `ffmpeg`, `ffprobe` | Explicit paths; these win over `ffmpegPackage` |
+| `enableBashIntegration`, `enableFishIntegration`, `enableZshIntegration`, `enableNushellIntegration` | Load completions in that shell (default `false`). The shell itself must be managed by Home Manager (`programs.<shell>.enable`). |
 
 If none of the path options are set, no config file is written and the ffmpeg
 bundled with the package is used.

@@ -33,6 +33,24 @@ let
 
   configFile = toml.generate "ff-config.toml" settings;
   hasSettings = settings != { };
+
+  # Generated here rather than installed by the package, so that nothing loads
+  # unless the matching `enable*Integration` option is on.
+  completions = pkgs.runCommand "ff-completions" { } ''
+    mkdir -p $out
+    for shell in bash fish zsh nushell; do
+      ${lib.getExe cfg.package} completions "$shell" > "$out/ff.$shell"
+    done
+  '';
+
+  mkIntegrationOption =
+    shell:
+    mkOption {
+      type = types.bool;
+      default = false;
+      example = true;
+      description = "Whether to enable ff completions for ${shell}.";
+    };
 in
 {
   options.programs.ff = {
@@ -68,10 +86,31 @@ in
       example = "~/bin/ffprobe";
       description = "Explicit path to ffprobe. Wins over `ffmpegPackage`.";
     };
+
+    enableBashIntegration = mkIntegrationOption "Bash";
+    enableFishIntegration = mkIntegrationOption "Fish";
+    enableZshIntegration = mkIntegrationOption "Zsh";
+    enableNushellIntegration = mkIntegrationOption "Nushell";
   };
 
   config = mkIf cfg.enable {
     home.packages = [ cfg.package ];
+
+    programs.bash.initExtra = mkIf cfg.enableBashIntegration ''
+      source ${completions}/ff.bash
+    '';
+    programs.fish.interactiveShellInit = mkIf cfg.enableFishIntegration ''
+      source ${completions}/ff.fish
+    '';
+    # compdef only exists once compinit has run.
+    programs.zsh.initContent = mkIf cfg.enableZshIntegration ''
+      if (( $+functions[compdef] )); then
+        source ${completions}/ff.zsh
+      fi
+    '';
+    programs.nushell.extraConfig = mkIf cfg.enableNushellIntegration ''
+      source ${completions}/ff.nushell
+    '';
 
     # ff uses the platform config dir: XDG on Linux, Application Support on macOS.
     xdg.configFile."ff/config.toml" = mkIf (hasSettings && !pkgs.stdenv.hostPlatform.isDarwin) {
